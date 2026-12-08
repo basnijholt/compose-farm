@@ -53,6 +53,7 @@ def _cfg(tmp_path: Path) -> Config:
         "http:\n  routers:\n    ha:\n      rule: Host(`home.lab.test`)  # was Host(`old.lab.test`)\n"
         "    # old:\n    #   rule: Host(`gone.lab.test`)\n"
         "    multi:\n      rule: Host(`a.lab.test`, `b.lab.test`)\n"
+        "    other:\n      rule: Host(`home.other.org`, `other.org`, `web.notother.org`)\n"
         "    bad:\n      rule: Host(`outside.example.org inside.lab.test`)\n"
     )
     return cfg
@@ -88,6 +89,8 @@ class TestOptions:
         [
             ({"domain": "x", "address": "1.2.3.4"}, "file is required"),
             ({"file": "f", "address": "1.2.3.4"}, "domain is required"),
+            ({"file": "f", "domain": None, "address": "a"}, "domain is required"),
+            ({"file": "f", "domain": "", "address": "a"}, "domain is required"),
             ({"file": "f", "domain": "x"}, "address is required"),
             ({"file": "f", "domain": "x", "address": "a", "format": "bind"}, "format must be"),
             ({"file": "f", "domain": "x", "address": "a", "rule_files": "m.yml"}, "rule_files"),
@@ -97,6 +100,13 @@ class TestOptions:
     def test_invalid(self, options: dict[str, Any], error: str) -> None:
         with pytest.raises(PluginError, match=error):
             dns.TraefikDnsPlugin(options)
+
+    @pytest.mark.parametrize("domain", [[], ["lab.test", ""], [123], 123])
+    def test_invalid_domain(self, domain: object) -> None:
+        with pytest.raises(
+            PluginError, match=r"^domain must be a non-empty string or list of non-empty strings$"
+        ):
+            _plugin(domain=domain)
 
 
 class TestHeadscale:
@@ -125,6 +135,22 @@ class TestHeadscale:
             "    # END MANAGED DNS\nunix_socket: /var/run/headscale/headscale.sock\n"
         )
         restart.assert_awaited_once_with(cfg, ["headscale"], "restart")
+
+    async def test_multiple_domains(self, tmp_path: Path) -> None:
+        cfg = _cfg(tmp_path)
+        await _plugin(domain=["lab.test", "other.org"]).after_changes(ChangesContext(cfg, ("web",)))
+        text = (cfg.compose_dir / "headscale" / "config.yaml").read_text()
+        assert [line.split()[-1] for line in text.splitlines() if "- name:" in line] == [
+            "a.lab.test",
+            "b.lab.test",
+            "docs.lab.test",
+            "home.lab.test",
+            "home.other.org",
+            "other.org",
+            "web.lab.test",
+            "web.other.org",
+            "wiki.lab.test",
+        ]
 
     async def test_ipv6_address_uses_aaaa(self, tmp_path: Path) -> None:
         cfg = _cfg(tmp_path)

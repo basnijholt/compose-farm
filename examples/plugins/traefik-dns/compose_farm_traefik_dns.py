@@ -1,15 +1,15 @@
 """Example compose-farm plugin: keep DNS records in sync with Traefik hostnames.
 
 After every cf command that changes deployments, collects the ``Host(`...`)``
-rules under a domain from all stacks' Traefik labels (plus optional route
-files), and writes one record per name, all pointing at your Traefik entry,
-between ``# BEGIN <marker>`` and ``# END <marker>`` in a file. When the records
-changed, it can restart the stack that reads the file::
+names at or under the configured domains from all stacks' Traefik labels and
+optional route files. It writes one record per name, all pointing at your Traefik
+entry, between ``# BEGIN <marker>`` and ``# END <marker>`` in a file. When the
+records change, it can restart the stack that reads the file::
 
     plugins:
       traefik-dns:
         file: headscale/config.yaml        # relative to compose_dir, or absolute
-        domain: lab.example.com            # names equal to or under this domain
+        domain: lab.example.com            # one domain or a list, e.g. [lab.example.com, lab.test]
         address: 100.64.0.28               # where every name points (Traefik)
         format: headscale                  # headscale (extra_records) or hosts
         marker: MANAGED LAB DNS            # default: compose-farm traefik-dns
@@ -47,7 +47,17 @@ class TraefikDnsPlugin(Plugin):
             msg = f"unknown option(s): {', '.join(unknown)}"
             raise PluginError(msg)
         self.file = _required(options, "file")
-        self.domain = _required(options, "domain")
+        domain = options.get("domain")
+        if domain is None or domain == "":
+            msg = "domain is required"
+            raise PluginError(msg)
+        if isinstance(domain, str):
+            self.domains: tuple[str, ...] = (domain,)
+        elif isinstance(domain, list) and domain and all(isinstance(d, str) and d for d in domain):
+            self.domains = tuple(domain)
+        else:
+            msg = "domain must be a non-empty string or list of non-empty strings"
+            raise PluginError(msg)
         self.address = _required(options, "address")
         self.format = options.get("format", "headscale")
         if self.format not in _FORMATS:
@@ -108,7 +118,7 @@ class TraefikDnsPlugin(Plugin):
             for name in _QUOTED.findall(args)
             if _HOSTNAME.fullmatch(name)
         }
-        return {n for n in names if n == self.domain or n.endswith(f".{self.domain}")}
+        return {n for n in names if any(n == d or n.endswith(f".{d}") for d in self.domains)}
 
     def _records(self, names: list[str]) -> list[str]:
         if self.format == "hosts":
