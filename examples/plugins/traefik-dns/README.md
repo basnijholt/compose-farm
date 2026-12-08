@@ -2,7 +2,7 @@
 
 Example [compose-farm plugin](../../../docs/plugins.md) that keeps DNS records in sync with your Traefik hostnames. After every `cf` command that starts, moves, or stops stacks, it:
 
-1. collects every `` Host(`...`) `` name under a domain from all configured stacks' Traefik labels (with `${DOMAIN}` from each stack's `.env` filled in), plus the `rule:` values in optional hand-written route files;
+1. collects every `` Host(`...`) `` name at or under the configured domains from all configured stacks' Traefik labels (with `${DOMAIN}` from each stack's `.env` filled in), plus the `rule:` values in optional hand-written route files;
 2. writes one record per name, all pointing at your Traefik entry, between `# BEGIN <marker>` and `# END <marker>` in a file;
 3. restarts the stack that reads the file, but only when the records changed.
 
@@ -25,7 +25,7 @@ plugin_packages:
 plugins:
   traefik-dns:
     file: headscale/config.yaml               # relative to compose_dir, or absolute
-    domain: lab.example.com                   # names equal to or under this domain
+    domain: [lab.example.com, lab.test]       # a single domain or a list of domains
     address: 100.64.0.28                      # where every name points (an IPv6 address writes AAAA)
     format: headscale                         # headscale (default) or hosts
     marker: MANAGED LAB DNS                   # default: compose-farm traefik-dns
