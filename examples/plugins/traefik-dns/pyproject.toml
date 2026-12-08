@@ -1,6 +1,6 @@
 [project]
 name = "compose-farm-traefik-dns"
-version = "0.1.0"
+version = "0.2.0"
 description = "Example compose-farm plugin: keep DNS records in sync with Traefik hostnames"
 requires-python = ">=3.11"
 dependencies = ["compose-farm"]
