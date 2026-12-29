@@ -9,8 +9,10 @@ from compose_farm.compose import get_container_name, normalize_labels
 
 def test_normalize_labels_unescapes_double_dollar() -> None:
     """Compose's `$$` is a literal `$` and is not interpolated."""
-    labels = normalize_labels(["hash=$$apr1$$abc", "literal=$${VAR}"], {"VAR": "value"})
-    assert labels == {"hash": "$apr1$abc", "literal": "${VAR}"}
+    labels = normalize_labels(
+        ["hash=$$apr1$$abc", "literal=$${VAR}", "default=${UNSET:-a$$b}"], {"VAR": "value"}
+    )
+    assert labels == {"hash": "$apr1$abc", "literal": "${VAR}", "default": "a$b"}
 
 
 class TestGetContainerName:

@@ -88,7 +88,7 @@ def _interpolate(value: str, env: dict[str, str]) -> str:
         if resolved:
             return resolved
         if operator == "-":
-            return fallback or ""
+            return (fallback or "").replace("$$", "$")  # escapes apply in defaults too
         return ""
 
     return _VAR_PATTERN.sub(replace, value)
