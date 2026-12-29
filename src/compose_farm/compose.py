@@ -21,7 +21,7 @@ _PUBLISHED_TARGET_PARTS = 2
 _HOST_PUBLISHED_PARTS = 3
 _MIN_VOLUME_PARTS = 2
 
-_VAR_PATTERN = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::([-?])(.*?))?\}")
+_VAR_PATTERN = re.compile(r"\$\$|\$\{([A-Za-z_][A-Za-z0-9_]*)(?::([-?])(.*?))?\}")
 
 
 @dataclass(frozen=True)
@@ -79,6 +79,8 @@ def _interpolate(value: str, env: dict[str, str]) -> str:
     """Perform basic Compose-style variable interpolation."""
 
     def replace(match: re.Match[str]) -> str:
+        if match.group(0) == "$$":  # Compose escape for a literal "$"
+            return "$"
         var = match.group(1)
         operator = match.group(2)
         fallback = match.group(3)
@@ -86,7 +88,7 @@ def _interpolate(value: str, env: dict[str, str]) -> str:
         if resolved:
             return resolved
         if operator == "-":
-            return fallback or ""
+            return (fallback or "").replace("$$", "$")  # escapes apply in defaults too
         return ""
 
     return _VAR_PATTERN.sub(replace, value)
